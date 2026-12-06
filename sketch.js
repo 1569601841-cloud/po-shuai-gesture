@@ -45,6 +45,7 @@ function setup() {
 
   // 开场那只罐子：带把手的细颈瓶（原版造型之一），矮胖一点、偏棕
   introVessel = new Vessel(width / 2, height * 0.42);
+  introVessel.reveal = 0;   // 从空的开始长，不要先整只再缩回去
   introVessel.type = 1;
   introVessel.w = random(78, 90);
   introVessel.h = introVessel.w * random(1.06, 1.16);
@@ -56,15 +57,38 @@ function setup() {
   introVessel.vRot = 0;
 }
 
+// 白纱从底部往上退，露出摄像头；交界处留一段柔边
+function drawCameraMask(mix) {
+  noStroke();
+  if (mix >= 1) {
+    fill(255, 255, 255, 104);
+    rect(0, 0, width, height);
+    return;
+  }
+  const ctx = drawingContext;
+  const soft = 110;
+  const cut = height * (1 - mix);
+  const topEnd = max(0, cut - soft);
+  if (topEnd > 0) {
+    fill(255, 255, 255, 255);
+    rect(0, 0, width, topEnd);
+  }
+  const g = ctx.createLinearGradient(0, topEnd, 0, cut);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(1, 'rgba(255,255,255,0.408)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, topEnd, width, max(1, cut - topEnd));
+  ctx.fillStyle = 'rgba(255,255,255,0.408)';
+  ctx.fillRect(0, cut, width, height - cut);
+}
+
 function draw() {
   // 背景：摄像头就绪后从纯白渐变到真实画面（白纱压住对比）
   if (camReady) {
     // 约 0.6 秒淡入；deltaTime 限幅，页面切回来或长卡顿时不会一帧跳到全亮
-    if (bgMix < 1) bgMix = min(1, bgMix + min(deltaTime, 100) / 600);
+    if (bgMix < 1) bgMix = min(1, bgMix + min(deltaTime, 60) / 450);
     clear();
-    noStroke();
-    fill(255, 255, 255, lerp(255, 104, bgMix));
-    rect(0, 0, width, height);
+    drawCameraMask(bgMix);
   } else {
     background(255);
   }
@@ -161,8 +185,8 @@ function drawIntroVessel() {
   const load = window.PoLoad || { progress: 1, ready: true, error: null };
 
   // 罐子的点阵从下往上长出来，长到哪 = 加载到哪
-  const target = load.ready ? 1 : constrain(load.progress || 0, 0.02, 1);
-  v.reveal += (target - v.reveal) * 0.12;
+  const target = load.ready ? 1 : constrain(load.progress || 0, 0, 1);
+  if (target > v.reveal) v.reveal += (target - v.reveal) * 0.12;
   if (v.reveal > 0.995) v.reveal = 1;
 
   v.display();
