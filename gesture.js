@@ -404,7 +404,9 @@ async function start() {
   if (starting) return;
   starting = true;
   try {
-    await primeCamera();
+    // 预热若还没回来（首次授权会被拦），点击这一下是用户手势，再请求一次
+    await Promise.race([primeCamera(), new Promise(function (r) { setTimeout(r, 2500); })]);
+    if (!cameraLive) await primeCamera();
     if (!landmarker) {
       if (loadingEl) loadingEl.classList.add('show');
       await preloadModel();
