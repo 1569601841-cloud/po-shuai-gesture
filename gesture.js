@@ -413,6 +413,7 @@ async function start() {
       if (loadingEl) loadingEl.classList.remove('show');
     }
     if (loadingEl) loadingEl.classList.remove('show');
+    if (video) video.classList.add('live');
     window.dispatchEvent(new Event('po-cam-ready'));
     if (window.fireworkAudio) window.fireworkAudio.unlock();
     if (hint) {

@@ -41,7 +41,10 @@
       background: #ffffff;
       display: block;
       z-index: 0;
+      opacity: 0;                /* 预热时先不露，等画布能盖住再显示 */
+      transition: opacity 0s;
     }
+    #cam.live { opacity: 1; }
     canvas {
       display: block;
       position: absolute;

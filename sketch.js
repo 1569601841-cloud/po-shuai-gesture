@@ -68,7 +68,7 @@ function draw() {
   // 背景：摄像头就绪后从纯白渐变到真实画面（白纱压住对比）
   if (camReady) {
     // 约 0.6 秒淡入；deltaTime 限幅，页面切回来或长卡顿时不会一帧跳到全亮
-    if (bgMix < 1) bgMix = min(1, bgMix + min(deltaTime, 60) / 400);
+    if (bgMix < 1) bgMix = min(1, bgMix + min(deltaTime, 60) / 1200);
     clear();
     drawCameraMask(bgMix);
   } else {
