@@ -116,10 +116,14 @@
     </div>
   </main>
 
-  <script src="./p5.min.js"></script>
-  <script src="./sound-data.js"></script>
-  <script src="./firework-audio.js"></script>
+  <!-- sketch 先于 p5：p5 一加载就找 window.setup，从 CDN 回来时 Setup 必须已经在 -->
   <script src="./sketch.js"></script>
+  <!-- p5 走国内镜像（github.io 直连要 11 秒，镜像 0.5 秒）；失败退回站内副本 -->
+  <script src="https://registry.npmmirror.com/p5/1.9.4/files/lib/p5.min.js"></script>
+  <script>window.p5 || document.write('<script src="./p5.min.js"><\/script>');</script>
+  <!-- 音效数据 400KB 异步加载，不挡首屏 -->
+  <script async src="./sound-data.js"></script>
+  <script src="./firework-audio.js"></script>
   <script type="module" src="./gesture.js"></script>
 </body>
 </html>

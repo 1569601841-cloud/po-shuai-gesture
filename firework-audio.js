@@ -8,6 +8,25 @@ window.fireworkAudio = (function() {
     const height = Math.max(0, Math.min(1, (Number(distance) || 0) / 500));
     return 0.18 + 0.57 * Math.pow(height, 0.7);
   }
+  let buffersBuilt = false;
+  let watch = null;
+  function buildBuffers() {
+    if (buffersBuilt || !context || !window.fireworkSamples) return;
+    buffersBuilt = true;
+    window.fireworkSamples.forEach(function(item) {
+      const raw = atob(item.pcm);
+      const b = context.createBuffer(1, raw.length / 2, item.rate);
+      const values = b.getChannelData(0);
+      for (let i = 0; i < values.length; i++) {
+        let n = raw.charCodeAt(i*2) | (raw.charCodeAt(i*2+1) << 8);
+        if (n >= 32768) n -= 65536;
+        values[i] = n / 32768;
+      }
+      buffers[item.name] = b;
+    });
+    if (watch) { clearInterval(watch); watch = null; }
+  }
+
   function unlock() {
     try {
       const C = window.AudioContext || window.webkitAudioContext;
@@ -20,17 +39,12 @@ window.fireworkAudio = (function() {
         compressor.ratio.value = 8; compressor.attack.value = 0.003;
         compressor.release.value = 0.16;
         master.connect(compressor); compressor.connect(context.destination);
-        window.fireworkSamples.forEach(function(item) {
-          const raw = atob(item.pcm);
-          const b = context.createBuffer(1, raw.length / 2, item.rate);
-          const values = b.getChannelData(0);
-          for (let i = 0; i < values.length; i++) {
-            let n = raw.charCodeAt(i*2) | (raw.charCodeAt(i*2+1) << 8);
-            if (n >= 32768) n -= 65536;
-            values[i] = n / 32768;
-          }
-          buffers[item.name] = b;
-        });
+        buildBuffers();
+        if (!buffersBuilt && !watch) {
+          // 音效数据是异步加载的，还没到就等它
+          watch = setInterval(buildBuffers, 400);
+          setTimeout(function () { if (watch) { clearInterval(watch); watch = null; } }, 90000);
+        }
       }
       if (context.state !== 'running') {
         const result = context.resume();
