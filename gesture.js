@@ -58,6 +58,9 @@ let trackers = [];         // [{key, cx, cy, lostAt}]
 let nextKey = 1;
 
 const dbg = { score: 0, handsSeen: 0 };
+
+// 供开场罐子读取的加载状态：progress 0-1，ready 后罐子上才出现「开始」
+window.PoLoad = { progress: 0, ready: false, error: null, retry: null };
 let dbgEl = null;
 
 function handState(key) {
@@ -303,17 +306,19 @@ async function buildLandmarker(v, fileset, model) {
 }
 
 async function createLandmarker() {
+  window.PoLoad.progress = Math.max(window.PoLoad.progress, 0.08);
   const v = await loadVision();
 
   // wasm 和模型并行下，模型顺便报进度
   const wasmJob = v.FilesetResolver.forVisionTasks(CDN.wasm)
     .catch(function () { return v.FilesetResolver.forVisionTasks(LOCAL.wasm); });
   const modelJob = fetchWithProgress(CDN.model, function (r) {
-    if (loadingEl) loadingEl.textContent = '正 在 准 备 镜 头  ' + Math.round(r * 100) + '%';
+    window.PoLoad.progress = 0.18 + r * 0.78;
   }).catch(function () { return null; });
 
   const fileset = await wasmJob;
   if (!fileset) throw new Error('wasm');
+  window.PoLoad.progress = Math.max(window.PoLoad.progress, 0.18);
   const blob = await modelJob;
 
   let blobUrl = null;
@@ -321,7 +326,7 @@ async function createLandmarker() {
     blobUrl = URL.createObjectURL(blob);
     try {
       const lm = await buildLandmarker(v, fileset, blobUrl);
-      if (lm) { if (loadingEl) loadingEl.textContent = '正 在 准 备 镜 头'; return lm; }
+      if (lm) return lm;
     } catch (e) { /* blob 用法不被接受时退回原 URL */ }
   }
   try {
@@ -338,6 +343,34 @@ function fail(msg) {
 }
 
 let starting = false;
+let preloading = null;
+
+async function preloadModel() {
+  if (landmarker) { window.PoLoad.ready = true; return landmarker; }
+  if (preloading) return preloading;
+  window.PoLoad.error = null;
+  window.PoLoad.progress = 0.05;
+  preloading = (async function () {
+    try {
+      landmarker = await createLandmarker();
+    } catch (e) {
+      window.PoLoad.error = (e && e.message) || 'load failed';
+      window.PoLoad.progress = 0;
+      preloading = null;
+      throw e;
+    }
+    window.PoLoad.progress = 1;
+    window.PoLoad.ready = true;
+    return landmarker;
+  })();
+  return preloading;
+}
+window.PoLoad.retry = function () {
+  preloading = null;
+  window.PoLoad.error = null;
+  window.PoLoad.progress = 0.05;
+  return preloadModel().catch(function () {});
+};
 
 async function start() {
   if (starting) return;
@@ -355,10 +388,6 @@ async function start() {
         setTimeout(function () { rej(new Error('timeout')); }, 12000);
       }),
     ]);
-    if (loadingEl) {
-      loadingEl.textContent = '正 在 准 备 镜 头';
-      loadingEl.classList.add('show');
-    }
     video.srcObject = stream;
     await video.play().catch(function () {});
 
@@ -371,7 +400,11 @@ async function start() {
       video.addEventListener('playing', go, { once: true });
       setTimeout(go, 1200);
     });
-    landmarker = landmarker || await createLandmarker();
+    if (!landmarker) {
+      if (loadingEl) loadingEl.classList.add('show');
+      await preloadModel();
+      if (loadingEl) loadingEl.classList.remove('show');
+    }
     if (loadingEl) loadingEl.classList.remove('show');
     window.dispatchEvent(new Event('po-cam-ready'));
     if (window.fireworkAudio) window.fireworkAudio.unlock();
@@ -404,6 +437,11 @@ async function start() {
     }
   }
 }
+
+// 进页面就开始下载模型，用户点之前就绪
+window.addEventListener('load', function () {
+  setTimeout(function () { preloadModel().catch(function () {}); }, 400);
+});
 
 // 自动化测试用：?autostart=1 直接启动（headless 假摄像头验画面）
 if (new URLSearchParams(location.search).has('autostart')) setTimeout(start, 200);

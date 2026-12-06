@@ -46,7 +46,7 @@ function setup() {
   // 开场那只罐子：带把手的细颈瓶（原版造型之一），矮胖一点、偏棕
   introVessel = new Vessel(width / 2, height * 0.42);
   introVessel.type = 1;
-  introVessel.w = random(96, 112);
+  introVessel.w = random(78, 90);
   introVessel.h = introVessel.w * random(1.06, 1.16);
   const browns = [[140, 115, 90], [120, 100, 92], [140, 112, 84]];
   const bc = random(browns);
@@ -149,41 +149,83 @@ function updateTerrain(x, amount) {
 }
 
 // ---------- 开场 ----------
+let introTextAlpha = 0;
+
 function drawIntroVessel() {
   const v = introVessel;
-  v.display();
-
-  // 「开始」落在罐身最宽的一段上，细颈瓶也不会顶到瓶颈
-  let bestY = 0, bestW = 0;
-  for (let py = -v.h / 2; py <= v.h / 2; py += 3) {
-    const hw = v.getHalfWidthAt(py);
-    if (hw > bestW) { bestW = hw; bestY = py; }
-  }
-  const ty = constrain(bestY, -v.h * 0.04, v.h * 0.20);
-  const hw = Math.max(v.getHalfWidthAt(ty), v.w * 0.22);
+  const load = window.PoLoad || { progress: 0, ready: true, error: null };
+  // 加载中罐子轻轻上下浮，表示还在处理
+  const bob = load.ready ? 0 : sin(frameCount * 0.05) * 4;
 
   push();
-  translate(v.x, v.y);
-  rotate(v.rotation);
-  noStroke();
-  textAlign(CENTER, CENTER);
-  textFont('PingFang SC');
-  textStyle(BOLD);
-  const size = constrain(hw * 0.72, 13, 22);   // 按罐子实际半宽定字号，不溢出罐身
-  textSize(size);
-  const gap = size * 0.10;
-  const dx = size / 2 + gap / 2;
-  fill(255, 255, 255, 252);
-  text('开', -dx, ty);
-  text('始', dx, ty);
-  textStyle(NORMAL);
+  translate(0, bob);
+  v.display();
   pop();
+
+  // 就绪后才把「开始」浮到罐身上
+  if (load.ready) {
+    if (introTextAlpha < 255) introTextAlpha = min(255, introTextAlpha + 8);
+    let bestY = 0, bestW = 0;
+    for (let py = -v.h / 2; py <= v.h / 2; py += 3) {
+      const hw = v.getHalfWidthAt(py);
+      if (hw > bestW) { bestW = hw; bestY = py; }
+    }
+    const ty = constrain(bestY, -v.h * 0.04, v.h * 0.20);
+    const hw = Math.max(v.getHalfWidthAt(ty), v.w * 0.22);
+    const size = constrain(hw * 0.72, 13, 22);
+    const gap = size * 0.10;
+    const dx = size / 2 + gap / 2;
+
+    push();
+    translate(v.x, v.y + bob);
+    rotate(v.rotation);
+    noStroke();
+    textAlign(CENTER, CENTER);
+    textFont('PingFang SC');
+    textStyle(BOLD);
+    textSize(size);
+    fill(255, 255, 255, introTextAlpha);
+    stroke(40, 36, 32, 150);
+    strokeWeight(1.1);
+    text('开', -dx, ty);
+    text('始', dx, ty);
+    noStroke();
+    textStyle(NORMAL);
+    pop();
+  } else {
+    introTextAlpha = 0;
+  }
+
+  // 加载进度画在罐子脚下，不加额外文字
+  if (!load.ready) {
+    const barW = v.w * 0.66;
+    const barY = v.y + v.h * 0.5 + 22 + bob;
+    noStroke();
+    fill(255, 255, 255, 80);
+    rect(v.x - barW / 2, barY, barW, 2);
+    fill(111, 103, 95, 210);
+    rect(v.x - barW / 2, barY, barW * constrain(load.progress || 0, 0, 1), 2);
+
+    if (load.error) {
+      textAlign(CENTER, CENTER);
+      textFont('PingFang SC');
+      textSize(11);
+      noStroke();
+      fill(156, 90, 78, 225);
+      text('加载失败，点击重试', v.x, barY + 22);
+    }
+  }
 }
 
 function hitIntro(p) {
   const v = introVessel;
   if (!v) return false;
-  return Math.abs(p.x - v.x) < v.w * 0.72 && Math.abs(p.y - v.y) < v.h * 0.62;
+  const inside = Math.abs(p.x - v.x) < v.w * 0.85 && Math.abs(p.y - v.y) < v.h * 0.80;
+  if (!inside) return false;
+  const load = window.PoLoad;
+  if (!load) return true;
+  if (load.error) { if (load.retry) load.retry(); return false; }
+  return !!load.ready;
 }
 
 function launchIntro() {
