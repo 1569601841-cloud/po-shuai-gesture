@@ -266,35 +266,69 @@ function tick() {
   requestAnimationFrame(tick);
 }
 
+async function fetchWithProgress(url, onProgress) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('http ' + res.status);
+  const total = Number(res.headers.get('content-length') || 0);
+  if (!res.body || !total) return await res.blob();
+  const reader = res.body.getReader();
+  const chunks = [];
+  let got = 0;
+  for (;;) {
+    const step = await reader.read();
+    if (step.done) break;
+    chunks.push(step.value);
+    got += step.value.length;
+    onProgress(got / total);
+  }
+  return new Blob(chunks, { type: 'application/octet-stream' });
+}
+
+async function buildLandmarker(v, fileset, model) {
+  let last = null;
+  for (const delegate of ['GPU', 'CPU']) {
+    try {
+      const lm = await v.HandLandmarker.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: model, delegate: delegate },
+        runningMode: 'VIDEO',
+        numHands: CFG.maxHands,
+        minHandDetectionConfidence: 0.5,
+        minHandPresenceConfidence: 0.5,
+        minTrackingConfidence: 0.5,
+      });
+      if (lm) return lm;
+    } catch (e) { last = e; }
+  }
+  throw last || new Error('model');
+}
+
 async function createLandmarker() {
   const v = await loadVision();
-  let fileset = null;
-  for (const src of [CDN.wasm, LOCAL.wasm]) {
-    try {
-      fileset = await v.FilesetResolver.forVisionTasks(src);
-      if (fileset) break;
-    } catch (e) { fileset = null; }
-  }
-  if (!fileset) throw new Error('wasm');
 
-  let landmarker = null;
-  let lastErr = null;
-  for (const model of [CDN.model, LOCAL.model]) {
-    for (const delegate of ['GPU', 'CPU']) {
-      try {
-        landmarker = await v.HandLandmarker.createFromOptions(fileset, {
-          baseOptions: { modelAssetPath: model, delegate: delegate },
-          runningMode: 'VIDEO',
-          numHands: CFG.maxHands,
-          minHandDetectionConfidence: 0.5,
-          minHandPresenceConfidence: 0.5,
-          minTrackingConfidence: 0.5,
-        });
-        if (landmarker) return landmarker;
-      } catch (e) { lastErr = e; landmarker = null; }
-    }
+  // wasm 和模型并行下，模型顺便报进度
+  const wasmJob = v.FilesetResolver.forVisionTasks(CDN.wasm)
+    .catch(function () { return v.FilesetResolver.forVisionTasks(LOCAL.wasm); });
+  const modelJob = fetchWithProgress(CDN.model, function (r) {
+    if (loadingEl) loadingEl.textContent = '正 在 准 备 镜 头  ' + Math.round(r * 100) + '%';
+  }).catch(function () { return null; });
+
+  const fileset = await wasmJob;
+  if (!fileset) throw new Error('wasm');
+  const blob = await modelJob;
+
+  let blobUrl = null;
+  if (blob) {
+    blobUrl = URL.createObjectURL(blob);
+    try {
+      const lm = await buildLandmarker(v, fileset, blobUrl);
+      if (lm) { if (loadingEl) loadingEl.textContent = '正 在 准 备 镜 头'; return lm; }
+    } catch (e) { /* blob 用法不被接受时退回原 URL */ }
   }
-  throw lastErr || new Error('model');
+  try {
+    const lm = await buildLandmarker(v, fileset, CDN.model);
+    if (lm) return lm;
+  } catch (e) { /* 再退回站内副本 */ }
+  return await buildLandmarker(v, fileset, LOCAL.model);
 }
 
 function fail(msg) {
@@ -321,9 +355,13 @@ async function start() {
         setTimeout(function () { rej(new Error('timeout')); }, 12000);
       }),
     ]);
-    if (loadingEl) loadingEl.classList.add('show');
+    if (loadingEl) {
+      loadingEl.textContent = '正 在 准 备 镜 头';
+      loadingEl.classList.add('show');
+    }
     video.srcObject = stream;
     await video.play().catch(function () {});
+
     // 等摄像头真的出画面再放背景淡入，否则淡入的是白底或黑底
     await new Promise(function (res) {
       if (video.readyState >= 2 && video.videoWidth) return res();
