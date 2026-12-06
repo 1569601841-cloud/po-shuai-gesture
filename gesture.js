@@ -444,10 +444,9 @@ async function start() {
 }
 
 // 进页面就开始下载模型，用户点之前就绪
-window.addEventListener('load', function () {
-  setTimeout(function () { preloadModel().catch(function () {}); }, 400);
-  setTimeout(function () { primeCamera().catch(function () {}); }, 600);
-});
+// 直接排定时器，不挂 load：模块是 defer，此时 DOM 已就绪
+setTimeout(function () { preloadModel().catch(function () { window.PoCamErr = 'model ' + (arguments[0] || ''); }); }, 300);
+setTimeout(function () { primeCamera().catch(function (e) { window.PoCamErr = (e && e.name) + ' ' + (e && e.message); }); }, 500);
 
 // 自动化测试用：?autostart=1 直接启动（headless 假摄像头验画面）
 if (new URLSearchParams(location.search).has('autostart')) setTimeout(start, 200);
