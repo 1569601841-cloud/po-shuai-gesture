@@ -344,6 +344,34 @@ function fail(msg) {
 
 let starting = false;
 let preloading = null;
+let stream = null;
+let cameraLive = false;
+
+// 进页面就把摄像头打开：画面藏在白色画布下面，用户看不到。
+// 点「开始」时已经有画面，淡入才能和罐子坠落同步。
+async function primeCamera() {
+  if (stream && cameraLive) return stream;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('insecure');
+  if (!stream) {
+    stream = await Promise.race([
+      navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
+        audio: false,
+      }),
+      new Promise(function (_, rej) {
+        setTimeout(function () { rej(new Error('timeout')); }, 20000);
+      }),
+    ]);
+  }
+  video.srcObject = stream;
+  await video.play().catch(function () {});
+  const t0 = performance.now();
+  while (!video.videoWidth && performance.now() - t0 < 2500) {
+    await new Promise(function (r) { setTimeout(r, 50); });
+  }
+  cameraLive = !!video.videoWidth;
+  return stream;
+}
 
 async function preloadModel() {
   if (landmarker) { window.PoLoad.ready = true; return landmarker; }
@@ -376,30 +404,7 @@ async function start() {
   if (starting) return;
   starting = true;
   try {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      throw new Error('insecure');
-    }
-    const stream = await Promise.race([
-      navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
-        audio: false,
-      }),
-      new Promise(function (_, rej) {
-        setTimeout(function () { rej(new Error('timeout')); }, 12000);
-      }),
-    ]);
-    video.srcObject = stream;
-    await video.play().catch(function () {});
-
-    // 等摄像头真的出画面再放背景淡入，否则淡入的是白底或黑底
-    await new Promise(function (res) {
-      if (video.readyState >= 2 && video.videoWidth) return res();
-      let done = false;
-      const go = function () { if (!done) { done = true; res(); } };
-      video.addEventListener('loadeddata', go, { once: true });
-      video.addEventListener('playing', go, { once: true });
-      setTimeout(go, 1200);
-    });
+    await primeCamera();
     if (!landmarker) {
       if (loadingEl) loadingEl.classList.add('show');
       await preloadModel();
@@ -441,6 +446,7 @@ async function start() {
 // 进页面就开始下载模型，用户点之前就绪
 window.addEventListener('load', function () {
   setTimeout(function () { preloadModel().catch(function () {}); }, 400);
+  setTimeout(function () { primeCamera().catch(function () {}); }, 600);
 });
 
 // 自动化测试用：?autostart=1 直接启动（headless 假摄像头验画面）
