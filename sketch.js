@@ -189,12 +189,10 @@ function drawIntroVessel() {
     textFont('PingFang SC');
     textStyle(BOLD);
     textSize(size);
+    noStroke();
     fill(255, 255, 255, introTextAlpha);
-    stroke(34, 30, 26, 205);
-    strokeWeight(1.5);
     text('开', -dx, ty);
     text('始', dx, ty);
-    noStroke();
     textStyle(NORMAL);
     pop();
   } else {
