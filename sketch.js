@@ -57,36 +57,18 @@ function setup() {
   introVessel.vRot = 0;
 }
 
-// 白纱从底部往上退，露出摄像头；交界处留一段柔边
+// 整屏一起淡入：白纱从全白均匀退到半透，露出摄像头
 function drawCameraMask(mix) {
   noStroke();
-  if (mix >= 1) {
-    fill(255, 255, 255, 104);
-    rect(0, 0, width, height);
-    return;
-  }
-  const ctx = drawingContext;
-  const soft = 110;
-  const cut = height * (1 - mix);
-  const topEnd = max(0, cut - soft);
-  if (topEnd > 0) {
-    fill(255, 255, 255, 255);
-    rect(0, 0, width, topEnd);
-  }
-  const g = ctx.createLinearGradient(0, topEnd, 0, cut);
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(1, 'rgba(255,255,255,0.408)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, topEnd, width, max(1, cut - topEnd));
-  ctx.fillStyle = 'rgba(255,255,255,0.408)';
-  ctx.fillRect(0, cut, width, height - cut);
+  fill(255, 255, 255, lerp(255, 104, mix));
+  rect(0, 0, width, height);
 }
 
 function draw() {
   // 背景：摄像头就绪后从纯白渐变到真实画面（白纱压住对比）
   if (camReady) {
     // 约 0.6 秒淡入；deltaTime 限幅，页面切回来或长卡顿时不会一帧跳到全亮
-    if (bgMix < 1) bgMix = min(1, bgMix + min(deltaTime, 60) / 450);
+    if (bgMix < 1) bgMix = min(1, bgMix + min(deltaTime, 60) / 400);
     clear();
     drawCameraMask(bgMix);
   } else {
@@ -251,9 +233,10 @@ function launchIntro() {
   stageMode = 'live';
 
   if (window.fireworkAudio) window.fireworkAudio.unlock();
-  v.vy = 2.6;
+  v.vy = 1.0;
+  v.gravity = 0.11;
   v.vx = 0;
-  v.vRot = -0.016;
+  v.vRot = -0.012;
   v.dropStartY = v.y;
   const dist = Math.max(0, v.getTerrainHeightAt(v.x) - v.h / 2 - v.y);
   if (window.fireworkAudio) v.fallVoice = window.fireworkAudio.falling(dist);
