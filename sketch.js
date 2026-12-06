@@ -190,8 +190,8 @@ function drawIntroVessel() {
     textStyle(BOLD);
     textSize(size);
     fill(255, 255, 255, introTextAlpha);
-    stroke(40, 36, 32, 150);
-    strokeWeight(1.1);
+    stroke(34, 30, 26, 205);
+    strokeWeight(1.5);
     text('开', -dx, ty);
     text('始', dx, ty);
     noStroke();
