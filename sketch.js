@@ -148,23 +148,28 @@ function updateTerrain(x, amount) {
   }
 }
 
+function hash2(x, y) {
+  const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+  return v - Math.floor(v);
+}
+
 // ---------- 开场 ----------
 let introTextAlpha = 0;
 
 function drawIntroVessel() {
   const v = introVessel;
-  const load = window.PoLoad || { progress: 0, ready: true, error: null };
-  // 加载中罐子轻轻上下浮，表示还在处理
-  const bob = load.ready ? 0 : sin(frameCount * 0.05) * 4;
+  const load = window.PoLoad || { progress: 1, ready: true, error: null };
 
-  push();
-  translate(0, bob);
+  // 罐子的点阵从下往上长出来，长到哪 = 加载到哪
+  const target = load.ready ? 1 : constrain(load.progress || 0, 0.02, 1);
+  v.reveal += (target - v.reveal) * 0.12;
+  if (v.reveal > 0.995) v.reveal = 1;
+
   v.display();
-  pop();
 
-  // 就绪后才把「开始」浮到罐身上
   if (load.ready) {
-    if (introTextAlpha < 255) introTextAlpha = min(255, introTextAlpha + 8);
+    if (introTextAlpha < 255 && v.reveal > 0.99) introTextAlpha = min(255, introTextAlpha + 8);
+
     let bestY = 0, bestW = 0;
     for (let py = -v.h / 2; py <= v.h / 2; py += 3) {
       const hw = v.getHalfWidthAt(py);
@@ -177,7 +182,7 @@ function drawIntroVessel() {
     const dx = size / 2 + gap / 2;
 
     push();
-    translate(v.x, v.y + bob);
+    translate(v.x, v.y);
     rotate(v.rotation);
     noStroke();
     textAlign(CENTER, CENTER);
@@ -196,24 +201,13 @@ function drawIntroVessel() {
     introTextAlpha = 0;
   }
 
-  // 加载进度画在罐子脚下，不加额外文字
-  if (!load.ready) {
-    const barW = v.w * 0.66;
-    const barY = v.y + v.h * 0.5 + 22 + bob;
+  if (load.error) {
+    textAlign(CENTER, CENTER);
+    textFont('PingFang SC');
+    textSize(11);
     noStroke();
-    fill(255, 255, 255, 80);
-    rect(v.x - barW / 2, barY, barW, 2);
-    fill(111, 103, 95, 210);
-    rect(v.x - barW / 2, barY, barW * constrain(load.progress || 0, 0, 1), 2);
-
-    if (load.error) {
-      textAlign(CENTER, CENTER);
-      textFont('PingFang SC');
-      textSize(11);
-      noStroke();
-      fill(156, 90, 78, 225);
-      text('加载失败，点击重试', v.x, barY + 22);
-    }
+    fill(156, 90, 78, 225);
+    text('加载失败，点击重试', v.x, v.y + v.h * 0.5 + 26);
   }
 }
 
@@ -423,6 +417,7 @@ class Vessel {
     let baseCol = random(morandiColors);
     this.col = color(baseCol[0], baseCol[1], baseCol[2]);
     this.broken = false;
+    this.reveal = 1;  // 1 = 完整；小于 1 时点阵从底部往上长出来
     this.scale = 1;   // 点阵颗粒密度：放大展示时同步放大步长，避免变花
     this.grain = 18;  // 点阵颜色抖动幅度
     this.mono = false; // true = 只抖明暗，不抖色相（开场那只干净陶罐用）
@@ -529,23 +524,28 @@ class Vessel {
 
     // === 瓶身动态点阵噪点填充 ===
     let step = 4 * this.scale;
+    const reveal = (this.reveal === undefined) ? 1 : this.reveal;
     for (let py = -this.h/2; py <= this.h/2; py += step) {
       let hw = this.getHalfWidthAt(py);
       if (hw <= 0) continue;
 
+      const rowT = (py + this.h / 2) / this.h;   // 0 顶 → 1 底
+      const bottomFirst = 1 - rowT;              // 底部优先
       for (let px = -hw; px <= hw; px += step) {
+        if (reveal < 1 &&
+            (bottomFirst * 0.86 + hash2(px * 0.53, py * 0.47) * 0.20) > reveal) continue;
         const c = this.grainColor();
         fill(c[0], c[1], c[2], random(180, 240));
         rect(px, py, step, step);
       }
     }
 
-    // === 把手与细节点阵化绘制 ===
-    if (this.type === 1) { // 细颈瓶把手
+    // === 把手与细节点阵化绘制（长齐了才画） ===
+    if (reveal > 0.99 && this.type === 1) { // 细颈瓶把手
       this.drawGrainArc(this.w * 0.15, -this.h * 0.1, this.w * 0.22, this.h * 0.2, -HALF_PI, HALF_PI, 4);
-    } else if (this.type === 4) { // 茶杯把手
+    } else if (reveal > 0.99 && this.type === 4) { // 茶杯把手
       this.drawGrainArc(this.w * 0.38, 0, this.w * 0.2, this.h * 0.25, -HALF_PI, HALF_PI, 5);
-    } else if (this.type === 0 || this.type === 3) { // 瓶腹高光
+    } else if (reveal > 0.99 && (this.type === 0 || this.type === 3)) { // 瓶腹高光
       fill(255, 255, 255, 35);
       ellipse(-this.w * 0.15, -this.h * 0.05, this.w * 0.2, this.h * 0.35);
     }
