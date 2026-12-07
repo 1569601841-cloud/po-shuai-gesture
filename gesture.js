@@ -131,8 +131,8 @@ function doRelease(key, now, keepVelocity) {
   const id = 'hand:' + key;
   if (v) {
     window.PoInput.releaseAt(id, p.x, p.y,
-      Math.max(-5, Math.min(5, v.vx)),
-      Math.max(1, Math.min(9, v.vy)));
+      Math.max(-14, Math.min(14, v.vx * 1.15)),
+      Math.max(0, Math.min(18, v.vy * 1.15)));
   } else {
     window.PoInput.releaseAt(id, p.x, p.y, 0, 0);
   }

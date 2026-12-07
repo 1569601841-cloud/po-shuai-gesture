@@ -281,8 +281,8 @@ function moveTo(key, x, y, t) {
   v.y += (ny - v.y) * 0.55;
 
   if (hs.vy > THROW_DOWN_PX_S) {
-    const k = 1 / 60 * 0.55;
-    releaseAt(key, v.x, v.y, constrain(hs.vx * k, -6, 6), constrain(hs.vy * k, 3, 9));
+    const k = 1 / 60 * 0.9;
+    releaseAt(key, v.x, v.y, constrain(hs.vx * k, -14, 14), constrain(hs.vy * k, 3, 18));
     handVel.delete(key);
   }
 }
@@ -296,15 +296,16 @@ function releaseAt(key, x, y, vxIn, vyIn) {
   const s0 = heldStart.get(key) || { x: x, y: y };
   let vx, vy;
   if (typeof vxIn === 'number' && typeof vyIn === 'number') {
-    vx = vxIn;
-    vy = max(1, vyIn);
+    vx = constrain(vxIn, -16, 16);
+    vy = constrain(vyIn, -6, 20);
   } else {
     vx = (v.x - s0.x) * 0.05;
     vy = max(1, (v.y - s0.y) * 0.08);
   }
   v.vx = vx;
   v.vy = vy;
-  v.vRot = v.vx * 0.01;
+  v.thrown = Math.abs(vx) > 2.5 || vy > 6;
+  v.vRot = constrain(vx * 0.014, -0.2, 0.2);
   v.dropStartY = v.y;
   const fallDistance = Math.max(0, v.getTerrainHeightAt(v.x) - v.h / 2 - v.y);
   if (window.fireworkAudio) v.fallVoice = window.fireworkAudio.falling(fallDistance);
@@ -429,6 +430,7 @@ class Vessel {
     this.vRot = 0;
     this.rotation = random(-0.08, 0.08);
     this.gravity = 0.18;
+    this.thrown = false;
 
     // 避免连续生成与前两次重复的造型
     let selectedType;
@@ -519,12 +521,12 @@ class Vessel {
 
   update() {
     this.vy += this.gravity;
-    this.vy = constrain(this.vy, -5, 8);
+    this.vy = this.thrown ? constrain(this.vy, -16, 26) : constrain(this.vy, -5, 8);
 
     this.x += this.vx;
     this.y += this.vy;
     this.rotation += this.vRot;
-    this.vx *= 0.98;
+    this.vx *= this.thrown ? 0.997 : 0.98;
   }
 
   // 用点阵噪点绘制弧形把手
