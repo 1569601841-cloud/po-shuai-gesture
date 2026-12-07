@@ -37,10 +37,10 @@ const PALM_IDS = [0, 5, 9, 13, 17];
 const CFG = {
   fistBelow: 0.42,
   openAbove: 0.60,
-  throwVyPerFrame: 8,
+  throwSpeedPerFrame: 8,
   fistHoldMs: 110,
   openHoldMs: 80,
-  lostMs: 260,
+  lostMs: 150,
   cooldownMs: 320,
   detectIntervalMs: 30,
   maxHands: 2,
@@ -132,7 +132,7 @@ function doRelease(key, now, keepVelocity) {
   if (v) {
     window.PoInput.releaseAt(id, p.x, p.y,
       Math.max(-14, Math.min(14, v.vx * 1.15)),
-      Math.max(0, Math.min(18, v.vy * 1.15)));
+      Math.max(-14, Math.min(18, v.vy * 1.15)));
   } else {
     window.PoInput.releaseAt(id, p.x, p.y, 0, 0);
   }
@@ -185,7 +185,7 @@ function updateHand(key, m, now) {
   // 往下挥得够狠：脱手甩出去（速度按每帧像素算，8 ≈ 每秒 480px）
   if (window.PoInput.count() > 0) {
     const vel = velocityOf(st);
-    if (vel && vel.vy > CFG.throwVyPerFrame) {
+    if (vel && Math.hypot(vel.vx, vel.vy) > CFG.throwSpeedPerFrame) {
       doRelease(key, now, true);
       return;
     }
@@ -203,7 +203,8 @@ function supervise(now) {
   for (const [key, st] of hands) {
     const gone = now - st.lastSeen;
     if (st.mode === 'holding' && gone > CFG.lostMs) {
-      doRelease(key, now, false);
+      // 手快速划出画面时按最后的速度甩出去，不要原地直落
+      doRelease(key, now, true);
       st.cur = null;
       st.samples.length = 0;
     } else if (st.mode === 'idle' && gone > 1500) {

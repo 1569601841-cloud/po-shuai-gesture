@@ -277,8 +277,11 @@ function moveTo(key, x, y, t) {
   hs.vy = hs.vy * 0.5 + ((ny - v.y) * 1000 / dt) * 0.5;
   hs.t = now;
 
-  v.x += (nx - v.x) * 0.88;
-  v.y += (ny - v.y) * 0.88;
+  // 快挥时补半帧前瞻，抵掉识别滞后（约 33ms 一个采样）
+  const px = nx + hs.vx * 0.016;
+  const py = ny + hs.vy * 0.016;
+  v.x += (constrain(px, 0, width) - v.x) * 0.88;
+  v.y += (constrain(py, 0, groundY) - v.y) * 0.88;
 
   if (hs.vy > THROW_DOWN_PX_S) {
     const kk = 1 / 60 * 0.9;
@@ -298,14 +301,14 @@ function releaseAt(key, x, y, vxIn, vyIn) {
   let vx, vy;
   if (typeof vxIn === 'number' && typeof vyIn === 'number') {
     vx = constrain(vxIn, -16, 16);
-    vy = constrain(vyIn, -6, 20);
+    vy = constrain(vyIn, -16, 20);
   } else {
     vx = (v.x - s0.x) * 0.05;
     vy = max(1, (v.y - s0.y) * 0.08);
   }
   v.vx = vx;
   v.vy = vy;
-  v.thrown = Math.abs(vx) > 2.5 || vy > 6;
+  v.thrown = Math.abs(vx) > 2.5 || Math.abs(vy) > 5;
   v.vRot = constrain(vx * 0.014, -0.2, 0.2);
   v.dropStartY = v.y;
   const fallDistance = Math.max(0, v.getTerrainHeightAt(v.x) - v.h / 2 - v.y);
