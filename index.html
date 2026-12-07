@@ -107,6 +107,18 @@
     @media (prefers-reduced-motion: reduce) { #loading.show { animation: none; } }
 
     @media (prefers-reduced-motion: reduce) { #hint { transition: none; } }
+
+    #ver {
+      position: fixed;
+      right: 10px;
+      bottom: 8px;
+      z-index: 5;
+      font: 500 10px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: .06em;
+      color: #c2bcb1;
+      pointer-events: none;
+      user-select: none;
+    }
   </style>
 </head>
 <body>
@@ -118,6 +130,7 @@
       <div id="err" hidden></div>
     </div>
   </main>
+  <div id="ver">v2.3.0</div>
 
   <!-- sketch 先于 p5：p5 一加载就找 window.setup，从 CDN 回来时 Setup 必须已经在 -->
   <script src="./sketch.js"></script>
