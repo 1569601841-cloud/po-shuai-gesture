@@ -149,8 +149,8 @@ function updateHand(key, m, now) {
 
   const raw = toStage(m.cx, m.cy);
   if (st.cur) {
-    st.cur.x += (raw.x - st.cur.x) * 0.5;
-    st.cur.y += (raw.y - st.cur.y) * 0.5;
+    st.cur.x += (raw.x - st.cur.x) * 0.72;
+    st.cur.y += (raw.y - st.cur.y) * 0.72;
   } else {
     st.cur = { x: raw.x, y: raw.y };
   }

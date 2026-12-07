@@ -277,8 +277,8 @@ function moveTo(key, x, y, t) {
   hs.vy = hs.vy * 0.5 + ((ny - v.y) * 1000 / dt) * 0.5;
   hs.t = now;
 
-  v.x += (nx - v.x) * 0.55;
-  v.y += (ny - v.y) * 0.55;
+  v.x += (nx - v.x) * 0.88;
+  v.y += (ny - v.y) * 0.88;
 
   if (hs.vy > THROW_DOWN_PX_S) {
     const k = 1 / 60 * 0.9;
