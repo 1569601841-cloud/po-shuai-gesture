@@ -112,7 +112,7 @@ function velocityOf(st) {
   const b = st.samples[st.samples.length - 1];
   const dt = Math.max(1, b.t - a.t);
   const f = 16.7 / dt;
-  return { vx: (b.x - a.x) * f * 0.5, vy: (b.y - a.y) * f * 0.7 };
+  return { vx: (b.x - a.x) * f * 0.7, vy: (b.y - a.y) * f * 0.7 };
 }
 
 function clampStage(p) {

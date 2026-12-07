@@ -281,8 +281,9 @@ function moveTo(key, x, y, t) {
   v.y += (ny - v.y) * 0.88;
 
   if (hs.vy > THROW_DOWN_PX_S) {
-    const k = 1 / 60 * 0.9;
-    releaseAt(key, v.x, v.y, constrain(hs.vx * k, -14, 14), constrain(hs.vy * k, 3, 18));
+    const kk = 1 / 60 * 0.9;
+    // 甩出的瞬间罐子在手的位置，别从滞后位置往下掉
+    releaseAt(key, nx, ny, constrain(hs.vx * kk, -14, 14), constrain(hs.vy * kk, 3, 18));
     handVel.delete(key);
   }
 }
