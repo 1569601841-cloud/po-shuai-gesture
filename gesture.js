@@ -37,6 +37,7 @@ const PALM_IDS = [0, 5, 9, 13, 17];
 const CFG = {
   fistBelow: 0.42,
   openAbove: 0.60,
+  throwVyPerFrame: 8,
   fistHoldMs: 110,
   openHoldMs: 80,
   lostMs: 260,
@@ -44,7 +45,7 @@ const CFG = {
   detectIntervalMs: 30,
   maxHands: 2,
   trackLostMs: 600,
-  trackMatchDist: 0.30,
+  trackMatchDist: 0.42,
 };
 
 let landmarker = null;
@@ -180,7 +181,15 @@ function updateHand(key, m, now) {
   }
 
   // holding
-  if (window.PoInput) window.PoInput.moveTo(id, st.cur.x, st.cur.y);
+  if (window.PoInput) window.PoInput.moveTo(id, st.cur.x, st.cur.y, now);
+  // 往下挥得够狠：脱手甩出去（速度按每帧像素算，8 ≈ 每秒 480px）
+  if (window.PoInput.count() > 0) {
+    const vel = velocityOf(st);
+    if (vel && vel.vy > CFG.throwVyPerFrame) {
+      doRelease(key, now, true);
+      return;
+    }
+  }
   if (isOpen) {
     if (!st.openStart) st.openStart = now;
     if (now - st.openStart >= CFG.openHoldMs) doRelease(key, now, true);

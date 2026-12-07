@@ -259,17 +259,40 @@ function pressAt(key, x, y) {
   return true;
 }
 
-function moveTo(key, x, y) {
+// 手往下挥到这个速度以上，罐子直接脱手甩出去（px/秒）
+const THROW_DOWN_PX_S = 1100;
+let handVel = new Map();
+
+function moveTo(key, x, y, t) {
   const v = heldVessels.get(key);
   if (!v) return;
-  v.x = constrain(x, 0, width);
-  v.y = constrain(y, 0, groundY);
+  const nx = constrain(x, 0, width);
+  const ny = constrain(y, 0, groundY);
+
+  const now = (typeof t === 'number') ? t : performance.now();
+  let hs = handVel.get(key);
+  if (!hs) { hs = { vx: 0, vy: 0, t: now }; handVel.set(key, hs); }
+  const dt = Math.max(10, now - hs.t);
+  hs.vx = hs.vx * 0.5 + ((nx - v.x) * 1000 / dt) * 0.5;
+  hs.vy = hs.vy * 0.5 + ((ny - v.y) * 1000 / dt) * 0.5;
+  hs.t = now;
+
+  v.x += (nx - v.x) * 0.55;
+  v.y += (ny - v.y) * 0.55;
+
+  if (hs.vy > THROW_DOWN_PX_S) {
+    const k = 1 / 60 * 0.55;
+    releaseAt(key, v.x, v.y, constrain(hs.vx * k, -6, 6), constrain(hs.vy * k, 3, 9));
+    handVel.delete(key);
+  }
 }
 
 function releaseAt(key, x, y, vxIn, vyIn) {
   const v = heldVessels.get(key);
   if (!v) return;
-  moveTo(key, x, y);
+  v.x = constrain(x, 0, width);
+  v.y = constrain(y, 0, groundY);
+  handVel.delete(key);
   const s0 = heldStart.get(key) || { x: x, y: y };
   let vx, vy;
   if (typeof vxIn === 'number' && typeof vyIn === 'number') {
@@ -291,9 +314,10 @@ function releaseAt(key, x, y, vxIn, vyIn) {
 }
 
 function cancelInput(key) {
-  if (key) { heldVessels.delete(key); heldStart.delete(key); return; }
+  if (key) { heldVessels.delete(key); heldStart.delete(key); handVel.delete(key); return; }
   heldVessels.clear();
   heldStart.clear();
+  handVel.clear();
 }
 
 window.PoInput = {
